@@ -1,40 +1,53 @@
 const admin = require('firebase-admin');
-const path = require('path');
-
-// Inicializar Firebase Admin SDK
-// Nota: Necesitas descargar el archivo serviceAccountKey.json de Firebase Console
-// y colocarlo en src/config/
 
 let firebaseApp;
 
 try {
-  const serviceAccount = require('./serviceAccountKey.json');
-  
-  firebaseApp = admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
+    // Lógica inteligente: Primero intenta leer la variable de entorno para Render
+    if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
 
-  console.log('✅ Firebase Admin SDK inicializado');
+        // Parsea el string JSON de la variable de entorno
+        const serviceAccount = JSON.parse(process.env.GOOGLE_APPLICATION_CREDENTIALS);
+
+        firebaseApp = admin.initializeApp({
+            credential: admin.credential.cert(serviceAccount)
+        });
+
+        console.log('✅ Firebase Admin SDK inicializado desde variable de entorno (Render).');
+
+    }
+    // Si no existe, busca el archivo local (para tu PC)
+    else {
+        const serviceAccount = require('./serviceAccountKey.json');
+
+        firebaseApp = admin.initializeApp({
+            credential: admin.credential.cert(serviceAccount)
+        });
+
+        console.log('✅ Firebase Admin SDK inicializado desde archivo local.');
+    }
+
 } catch (error) {
-  console.warn('⚠️ Firebase Admin no configurado. Login con Google deshabilitado.');
-  console.warn('Para habilitar: descarga serviceAccountKey.json de Firebase Console');
+    console.warn('⚠️ Firebase Admin no configurado. Login con Google deshabilitado.');
+    // Añadimos un error más detallado para el futuro
+    console.error('Error detallado de inicialización de Firebase:', error.message);
 }
 
-// Verificar Firebase ID Token
+// El resto de tu archivo sigue igual
 const verifyFirebaseToken = async (idToken) => {
-  try {
-    if (!firebaseApp) {
-      throw new Error('Firebase no está configurado');
+    try {
+        if (!firebaseApp) {
+            throw new Error('Firebase no está configurado');
+        }
+
+        const decodedToken = await admin.auth().verifyIdToken(idToken);
+        return decodedToken;
+    } catch (error) {
+        throw new Error(`Error verificando token de Firebase: ${error.message}`);
     }
-    
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
-    return decodedToken;
-  } catch (error) {
-    throw new Error(`Error verificando token de Firebase: ${error.message}`);
-  }
 };
 
 module.exports = {
-  admin,
-  verifyFirebaseToken,
+    admin,
+    verifyFirebaseToken,
 };
